@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Admin Dashboard — Student Records</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.3/dist/sweetalert2.min.css" rel="stylesheet">
+  <style>
+    :root { --datamex-blue: #800000; --datamex-dark: #4b0000; --datamex-accent:#b22222; --muted: #6c757d; }
+    body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background: #f6f9ff; margin: 0; padding: 0; }
+    .navbar-datamex { background: linear-gradient(90deg, var(--datamex-blue), var(--datamex-accent)); color: #fff; }
+    .kpi-card { border-radius: 10px; padding: 20px; box-shadow: 0 8px 24px rgba(10, 30, 80, 0.06); background: #fff; text-align: center; }
+    .kpi-label { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 0.85rem; }
+    .kpi-value { font-size: 2rem; font-weight: 700; color: var(--datamex-blue); }
+    .btn-datamex { background: var(--datamex-blue); color: #fff; border: none; }
+    .btn-outline-datamex { color: var(--datamex-blue); border-color: var(--datamex-blue); }
+    .card-section { margin-top: 20px; }
+  </style>
+  <script>
+    const K_THEME='datamex_theme';
+    (function applyTheme(){
+      try{
+        const t = JSON.parse(localStorage.getItem(K_THEME)||'null') || { primary:'#800000', accent:'#b22222', dark:'#4b0000' };
+        document.documentElement.style.setProperty('--datamex-blue', t.primary);
+        document.documentElement.style.setProperty('--datamex-accent', t.accent);
+        document.documentElement.style.setProperty('--datamex-dark', t.dark);
+        if(!localStorage.getItem(K_THEME)) localStorage.setItem(K_THEME, JSON.stringify(t));
+      }catch(e){ /* ignore */ }
+    })();
+  </script>
+</head>
+<body>
+  <nav class="navbar navbar-datamex navbar-expand-lg py-3">
+    <div class="container">
+      <a class="navbar-brand text-white" href="#"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <div>
+        <button class="btn btn-light me-2" onclick="location.href='student_recordmanagement.html'"><i class="bi bi-person-lines-fill"></i> Students</button>
+        <button class="btn btn-outline-light" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+      </div>
+    </div>
+  </nav>
+  <main class="container my-4">
+    <div class="card mb-3 p-3">
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-datamex" onclick="location.href='student_recordmanagement.html#register'"><i class="bi bi-person-plus"></i> Register Student</button>
+        <button class="btn btn-outline-datamex" onclick="location.href='student_recordmanagement.html#records'"><i class="bi bi-file-earmark-plus"></i> Add Record</button>
+        <button class="btn btn-outline-datamex" onclick="location.href='student_recordmanagement.html#students'"><i class="bi bi-people"></i> View Registered Students</button>
+        <button class="btn btn-outline-secondary" onclick="location.href='usermanagement.html'"><i class="bi bi-people-fill"></i> Manage Users</button>
+      </div>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Total Students</div><div id="totalStudents" class="kpi-value">0</div></div></div>
+      <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Total Records</div><div id="totalRecords" class="kpi-value">0</div></div></div>
+      <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">User Accounts</div><div id="totalUsers" class="kpi-value">0</div></div></div>
+      <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Recent Records</div><div id="recentCount" class="kpi-value">0</div></div></div>
+    </div>
+    <section class="card-section">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0"><i class="bi bi-list-task"></i> Recent Activity</h5>
+          <div>
+            <button class="btn btn-datamex me-2" onclick="location.href='usermanagement.html'"><i class="bi bi-people"></i> Manage Users</button>
+            <button class="btn btn-outline-secondary" onclick="rebuildDemo()">Rebuild Demo</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <ul id="recentList" class="list-group"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.3/dist/sweetalert2.all.min.js"></script>
+  <script>
+    const K_USERS='datamex_users', K_STUDENTS='datamex_students', K_RECORDS='datamex_records', K_AUTH='datamex_auth';
+    (function guard(){
+      const auth = JSON.parse(localStorage.getItem(K_AUTH)||'null');
+      if(!auth){ location.href='index.html'; return; }
+    })();
+    function logout(){ localStorage.removeItem(K_AUTH); location.href='index.html'; }
+    document.addEventListener('DOMContentLoaded', ()=> {
+      renderKPIs();
+      renderRecent();
+    });
+    function renderKPIs(){
+      const students = JSON.parse(localStorage.getItem(K_STUDENTS)||'[]');
+      const records = JSON.parse(localStorage.getItem(K_RECORDS)||'[]');
+      const users = JSON.parse(localStorage.getItem(K_USERS)||'[]');
+      document.getElementById('totalStudents').textContent = students.length;
+      document.getElementById('totalRecords').textContent = records.length;
+      document.getElementById('totalUsers').textContent = users.length;
+      document.getElementById('recentCount').textContent = Math.min(5, records.length);
+    }
+    function renderRecent(){
+      const records = JSON.parse(localStorage.getItem(K_RECORDS)||'[]');
+      const students = JSON.parse(localStorage.getItem(K_STUDENTS)||'[]');
+      const list = document.getElementById('recentList');
+      list.innerHTML = '';
+      records.slice().reverse().slice(0,8).forEach(r => {
+        const s = students.find(s=>s.id === r.studentId);
+        const li = document.createElement('li');
+        li.className = 'list-group-item';
+        li.innerHTML = `<strong>${s?.name || 'Unknown Student'}</strong> — ${r.date} — ${r.subject || 'N/A'} <div class="small text-muted">Grade: ${r.grade||'N/A'} • Adviser: ${r.adviser||'N/A'}</div>`;
+        list.appendChild(li);
+      });
+    }
+    function rebuildDemo(){
+      Swal.fire({title:'Rebuild demo data?',text:'This will replace students and records demo data.',icon:'warning',showCancelButton:true})
+      .then(res=>{
+        if(res.isConfirmed){
+          const students = [{ id: 'S-20230001', name: 'Juan Dela Cruz', course: 'BSIT', year: '3rd Year', gender: 'Male', studentId: 'DCA230001', parent: 'Maria Dela Cruz', contact: '09171234567', address: 'Valenzuela City', adviser: 'Ms. Jasmin', subjects: ['Math', 'Science', 'English'], updatedAt: new Date().toISOString() },{ id: 'S-20230002', name: 'Maria Santos', course: 'BSA', year: '4th Year', gender: 'Female', studentId: 'DCA230002', parent: 'Pedro Santos', contact: '09181234567', address: 'Quezon City', adviser: 'Mr. Reyes', subjects: ['Accounting 1', 'Business Law'], updatedAt: new Date().toISOString() }];
+          const records = [{ id: 'R-0001', studentId: 'S-20230001', studentName: 'Juan Dela Cruz', date: '2023-01-15', subject: 'Math', grade: '92', remarks: 'Passed with honors', adviser: 'Ms. Jasmin', createdBy: 'staff', createdAt: new Date().toISOString() },{ id: 'R-0002', studentId: 'S-20230002', studentName: 'Maria Santos', date: '2023-01-20', subject: 'Accounting 1', grade: '95', remarks: 'Excellent performance', adviser: 'Mr. Reyes', createdBy: 'admin', createdAt: new Date().toISOString() }];
+          localStorage.setItem(K_STUDENTS, JSON.stringify(students));
+          localStorage.setItem(K_RECORDS, JSON.stringify(records));
+          renderKPIs(); renderRecent();
+          Swal.fire({icon:'success',title:'Demo rebuilt'});
+        }
+      });
+    }
+  </script>
+</body>
+</html>
